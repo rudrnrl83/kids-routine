@@ -55,7 +55,7 @@ export function defaultState() {
     rewards: {},
     // announced[routineId] = dayKey (그날 이미 알림)
     announced: {},
-    settings: { resetHour: 4, sound: true, voice: true, keepAwake: true, speechRate: 0.95 },
+    settings: { resetHour: 4, sound: true, voice: true, keepAwake: true, speechRate: 0.95, timerAuto: true },
   };
 }
 
@@ -144,6 +144,14 @@ export function awardSticker(state, day, kidId, routineId, rand = Math.random) {
   const s = { day, routineId, emoji };
   list.push(s);
   return s;
+}
+
+/** 오늘 한 루틴을 처음부터 다시: 체크 지우고, 그 루틴으로 오늘 받은 스티커도 뺀다 */
+export function resetRoutineDay(state, day, kidId, routineId) {
+  const p = state.progress[day]?.[kidId];
+  if (p) delete p[routineId];
+  const list = state.stickers[kidId];
+  if (list) state.stickers[kidId] = list.filter((s) => !(s.day === day && s.routineId === routineId));
 }
 
 export function rewardOf(state, kidId) {

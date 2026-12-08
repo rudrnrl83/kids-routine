@@ -53,9 +53,9 @@ function selectedRoutine() {
 
 // ---------- 말 ----------
 function sayTask(kid, task) {
-  if (!task || !kid) return;
+  if (!task || !kid) return Promise.resolve();
   // 할 일 녹음이 있으면 그것만, 없으면 "이름 부르기 녹음 + 기기 음성"
-  V.listClipKeys().then((keys) => {
+  return V.listClipKeys().then((keys) => {
     const has = new Set(keys);
     if (has.has(V.KEY.task(task.id))) return V.say(V.KEY.task(task.id));
     if (has.has(V.KEY.call(kid.id))) return V.sayParts([{ key: V.KEY.call(kid.id) }, { text: `이번엔 ${task.label}!` }]);
@@ -433,6 +433,8 @@ function pBoard() {
       </div>
       <div class="reward-bar"><div style="width:${Math.min(100, (cnt / Math.max(1, rw.goal)) * 100)}%"></div><span>🎁 ${cnt} / ${rw.goal}</span></div>
       ${cnt >= rw.goal ? `<button class="add" data-act="rwClaim" data-id="${k.id}">🎁 보상 줬어요 (스티커 ${rw.goal}개 쓰기)</button>` : ''}
+      <p class="hint">오늘 진행 되돌리기 — 체크와 오늘 받은 스티커를 지우고 처음부터 다시 해요 (시험해 본 뒤에 쓰세요)</p>
+      <div class="prow">${rs.map((r) => { const pr = L.progressOf(state, today(), k.id, r); return `<button class="danger" data-act="resetDay" data-id="${k.id}" data-rid="${r.id}" ${pr.done ? '' : 'disabled'}>${r.icon} ${esc(r.name)} ${pr.done}/${pr.total} ↺</button>`; }).join('')}</div>
     </div>`;
   }).join('');
 }
@@ -446,6 +448,8 @@ function pSettings() {
       <label>기기 목소리 빠르기 <input type="range" min="0.6" max="1.3" step="0.05" value="${s.speechRate}" data-chg="sRate"></label>
       <button class="add" data-act="testVoice">🔊 목소리 들어 보기</button>
       ${V.hasKoreanVoice() ? '' : '<p class="warn">이 기기 안에 한국어 음성이 없어요. 녹음이 없는 말은 소리가 나지 않아요. 안드로이드: 설정 → 텍스트 음성 변환에서 한국어 설치 / 아이패드: 설정 → 손쉬운 사용 → 읽기 및 말하기 → 음성 → 한국어</p>'}
+      <label>타이머 자동 시작 <input type="checkbox" ${s.timerAuto ? 'checked' : ''} data-chg="sTimerAuto"></label>
+      <p class="hint">켜면: 시간을 정한 할 일(예: 양치 2분)로 넘어가면 말이 끝난 뒤 타이머가 저절로 돌아요. 끄면: 아이가 ⏱️ 시계를 눌러야 시작해요. 시계를 다시 누르면 멈춰요.</p>
       <label>화면 켜 두기 <input type="checkbox" ${s.keepAwake ? 'checked' : ''} data-chg="sAwake"></label>
       <p class="hint">${awakeStatus()}</p>
       <label>하루가 바뀌는 시각 <select data-chg="sReset">${[0, 1, 2, 3, 4, 5, 6].map((h) => `<option value="${h}" ${h === s.resetHour ? 'selected' : ''}>새벽 ${h}시</option>`).join('')}</select></label>
@@ -460,6 +464,12 @@ function pSettings() {
       <li><b>아이패드(사파리)</b>: 공유 버튼(□↑) → <b>홈 화면에 추가</b>. 다른 앱으로 못 가게 하려면 설정 → 손쉬운 사용 → <b>사용법 유도</b> 켜기 → 앱에서 옆 버튼(또는 홈 버튼) 세 번 누르기.</li>
       <li>시각 알림을 받으려면 앱을 켜 둔 채 충전기에 꽂아 두세요.</li>
     </ol>
+    <h3>다른 기기로 옮기기 (백업)</h3>
+    <p class="hint">이름·사진·루틴·스티커·녹음한 목소리를 파일 하나로 내보내고, 다른 기기에서 불러와요. 파일에는 아이 사진과 목소리가 들어 있으니 가족끼리만 주고받으세요.</p>
+    <div class="prow">
+      <button class="add" data-act="backupExport">📤 백업 파일 내보내기</button>
+      <label class="add photo-btn">📥 백업 파일 불러오기<input type="file" accept=".json,application/json" data-chg="backupImport" hidden></label>
+    </div>
     <h3>기록</h3>
     <button class="danger" data-act="wipe">모든 기록과 설정 지우기</button>
     <h3>개인정보 안내</h3>
@@ -482,13 +492,43 @@ async function prefillName() {
     const p = await (await fetch('voice-pack/pack.json', { cache: 'no-store' })).json();
     const el = document.getElementById('setupName');
     if (el && !el.value && p.kidName) el.value = p.kidName;
+    const k = state.kids.find((x) => !x.name);
+    if (k && p.kid && applyPackKid(k, p.kid)) { save(); render(); const e2 = document.getElementById('setupName'); if (e2) e2.value = p.kidName || ''; }
   } catch { /* 묶음 없음 */ }
 }
+// 묶음에 든 아이 사진·동물 아이콘을, 사진이 아직 없는 아이에게만 넣는다
+function applyPackKid(k, pk) {
+  if (!pk?.photo || k.photo) return false;
+  k.photo = pk.photo; if (pk.avatar) k.avatar = pk.avatar; return true;
+}
 async function loadPack() {
+  try {
+    const p = await (await fetch('voice-pack/pack.json', { cache: 'no-store' })).json();
+    const k = p.kid && state.kids.find((x) => x.name === p.kid.name);
+    if (k && applyPackKid(k, p.kid)) { save(); render(); }
+  } catch { /* 묶음 없음 */ }
   const r = await V.importVoicePack(state);
   if (r?.added.length) console.info('[voice-pack] 넣음', r.added);
   if (ui.screen === 'parent' && ui.parentTab === 'voice') refreshClips();
 }
+
+// ---------- 백업 ----------
+const blobToB64 = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(b); });
+const b64ToBlob = (b64, type) => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type }); };
+async function makeBackup() {
+  const clips = {};
+  for (const k of await V.listClipKeys()) { const b = await V.getClip(k); if (b) clips[k] = { type: b.type || 'audio/wav', b64: await blobToB64(b) }; }
+  return { app: 'routine-app', version: 1, made: new Date().toISOString(), state, clips };
+}
+async function restoreBackup(data) {
+  if (data?.app !== 'routine-app' || !data.state) throw new Error('이 앱의 백업 파일이 아니에요');
+  state = L.migrate(data.state); save();
+  await V.clearClips();
+  for (const [k, c] of Object.entries(data.clips || {})) await V.putClip(k, b64ToBlob(c.b64, c.type));
+  localStorage.setItem('routine-voice-pack', JSON.stringify({ version: 999, keys: [] })); // 묶음이 백업한 목소리를 덮어쓰지 않게
+  return Object.keys(data.clips || {}).length;
+}
+window.__backup = { makeBackup, restoreBackup };
 
 // 외부 에셋 표시 문구 (에셋을 더할 때 여기에 한 줄씩)
 const LICENSE_NOTES = [
@@ -512,6 +552,17 @@ function go(screen) {
   render();
 }
 
+// 할 일 말하기 → (설정이 자동이면) 말이 끝난 뒤 타이머 저절로 시작
+function sayTaskThenTime(kid, task) {
+  return sayTask(kid, task).then(() => {
+    if (!state.settings.timerAuto || !task?.minutes) return;
+    if (ui.screen !== 'run' || ui.taskId !== task.id || ui.timer) return; // 그새 다른 할 일로 넘어감
+    if (doneIds().has(task.id)) return; // 이미 한 일은 타이머 안 돎
+    startTimer(null, true);
+  });
+}
+const doneIds = () => new Set(state.progress[today()]?.[ui.kidId]?.[selectedRoutine().id] || []);
+
 function openRun(kidId) {
   ui.kidId = kidId;
   const r = selectedRoutine();
@@ -519,7 +570,7 @@ function openRun(kidId) {
   const t = L.nextTask(state, today(), kidId, r);
   ui.taskId = t?.id || r.tasks[0]?.id;
   go('run');
-  if (t) sayTask(kid, t);
+  if (t) sayTaskThenTime(kid, t);
   else V.say('allDone', `${r.name} 벌써 다 했어!`);
 }
 
@@ -543,15 +594,17 @@ function doToggle() {
     setTimeout(() => { ui.busy = false; go('done'); S.play('fanfare'); setTimeout(() => sayFinish(kid, r), 900); }, 900);
     return;
   }
-  sayPraise();
-  setTimeout(() => {
+  // 칭찬이 끝난 뒤에 다음 할 일을 말한다 (화면은 최소 1.5초 보여 줌, 칭찬이 길어도 최대 6초)
+  const praised = sayPraise();
+  const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+  Promise.all([wait(1500), Promise.race([praised, wait(6000)])]).then(() => {
     ui.busy = false;
     if (ui.screen !== 'run') return;
     const next = L.nextTask(state, day, kid.id, r);
     ui.taskId = next?.id;
     render();
-    if (next) setTimeout(() => sayTask(kid, next), 300);
-  }, 1500);
+    if (next) setTimeout(() => sayTaskThenTime(kid, next), 300);
+  });
 }
 
 function burstStars(el) {
@@ -572,7 +625,7 @@ function stopTimer() {
   if (ui.timer) clearInterval(ui.timer.handle);
   ui.timer = null;
 }
-function startTimer() {
+function startTimer(_el, auto = false) {
   const r = selectedRoutine();
   const task = r.tasks.find((t) => t.id === ui.taskId);
   if (!task?.minutes) return;
@@ -580,7 +633,8 @@ function startTimer() {
   stopTimer();
   const total = task.minutes * 60 * 1000;
   ui.timer = { taskId: task.id, end: Date.now() + total, total, handle: 0 };
-  V.say('timerStart', `${task.minutes}분 동안 해 보자!`);
+  if (auto) S.play('tap'); // 자동 시작은 방금 할 일을 말했으니 말 없이 소리만
+  else V.say('timerStart', `${task.minutes}분 동안 해 보자!`);
   const C = 2 * Math.PI * 42;
   const tick = () => {
     const left = Math.max(0, ui.timer.end - Date.now());
@@ -692,7 +746,7 @@ const actions = {
   kid(el) { S.play('tap'); openRun(el.dataset.id); },
   focus(el) {
     S.play('tap'); stopTimer(); ui.taskId = el.dataset.id; render();
-    const r = selectedRoutine(); sayTask(kidById(ui.kidId), r.tasks.find((t) => t.id === ui.taskId));
+    const r = selectedRoutine(); sayTaskThenTime(kidById(ui.kidId), r.tasks.find((t) => t.id === ui.taskId));
   },
   say() { const r = selectedRoutine(); sayTask(kidById(ui.kidId), r.tasks.find((t) => t.id === ui.taskId)); },
   toggle: doToggle,
@@ -752,6 +806,11 @@ const actions = {
   recStop() { ui.recording?.rec.stop(); },
   async clipPlay(el) { const b = await V.getClip(el.dataset.key); if (b) { V.stop(); V.playBlob(b); } },
   async clipDel(el) { await V.delClip(el.dataset.key); refreshClips(); },
+  resetDay(el) {
+    const r = routineById(el.dataset.rid);
+    if (!confirm(`오늘 '${r.name}' 진행을 처음부터 다시 할까요?`)) return;
+    L.resetRoutineDay(state, today(), el.dataset.id, r.id); save(); render();
+  },
   rwClaim(el) {
     const id = el.dataset.id; const rw = L.rewardOf(state, id);
     state.rewards[id] = { ...rw, claimed: rw.claimed + rw.goal }; save(); render();
@@ -759,6 +818,15 @@ const actions = {
   testVoice() {
     const k = state.kids[0];
     V.sayParts([{ key: V.KEY.call(k.id), text: L.vocative(k.name) }, { text: '이번엔 양치하기!' }]);
+  },
+  async backupExport() {
+    const data = await makeBackup();
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `routine-backup-${today()}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   },
   fullscreen() { ui.noFullscreen = false; goFullscreen(); setTimeout(render, 300); },
   fullscreenOff() { ui.noFullscreen = true; (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {}); setTimeout(render, 300); },
@@ -784,6 +852,7 @@ const changes = {
   sSound(el) { state.settings.sound = el.checked; },
   sVoice(el) { state.settings.voice = el.checked; },
   sRate(el) { state.settings.speechRate = Number(el.value); },
+  sTimerAuto(el) { state.settings.timerAuto = el.checked; },
   sAwake(el) { state.settings.keepAwake = el.checked; if (el.checked) keepAwake(); else { wakeLock?.release(); wakeLock = null; } },
   sReset(el) { state.settings.resetHour = Number(el.value); },
   async kidPhoto(el) {
@@ -792,6 +861,15 @@ const changes = {
     const nm = document.getElementById('setupName')?.value;
     try { kidById(el.dataset.id).photo = await shrinkPhoto(f); save(); render(); } catch (e) { alert(e.message); }
     if (nm != null && document.getElementById('setupName')) document.getElementById('setupName').value = nm;
+  },
+  async backupImport(el) {
+    const f = el.files?.[0];
+    if (!f) return;
+    if (!confirm('지금 기기의 기록·목소리를 백업 파일 내용으로 바꿀까요?')) return;
+    try {
+      const n = await restoreBackup(JSON.parse(await f.text()));
+      alert(`불러왔어요 (목소리 ${n}개)`); ui.parentTab = 'kids'; render();
+    } catch (e) { alert(`불러오지 못했어요: ${e.message}`); }
   },
   async clipFile(el) {
     const f = el.files?.[0];

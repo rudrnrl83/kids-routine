@@ -81,7 +81,7 @@ let current = null; // 지금 나오는 녹음
 export function stop() {
   seq += 1;
   window.speechSynthesis?.cancel();
-  if (current) { current.pause(); current = null; }
+  if (current) { const a = current; current = null; a.pause(); a.dispatchEvent(new Event('ended')); } // 멈춘 녹음의 기다림도 끝냄
 }
 
 export function speakTTS(text) {
