@@ -1,0 +1,11 @@
+Noto Emoji Animation
+Copyright Google.
+Licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0).
+License: https://creativecommons.org/licenses/by/4.0/legalcode
+Source: https://googlefonts.github.io/noto-emoji-animation/
+  ("Animated Noto Emoji is licensed under CC BY 4.0." — official FAQ, checked 2026-12-08)
+
+Files in this app: emoji/<codepoint>.avif (35 files), downloaded 2026-12-08 from
+https://fonts.gstatic.com/s/e/notoemoji/latest/<codepoint>/512.avif — used unmodified.
+
+This app is not made or endorsed by Google.
