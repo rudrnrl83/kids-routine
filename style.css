@@ -324,3 +324,26 @@ details summary { cursor: pointer; padding: 12px 0; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* ---------- 처음 안내 ---------- */
+.ptour { position: fixed; inset: 0; z-index: 30; background: rgba(40, 30, 20, .55); display: grid; place-items: center; padding: 16px; animation: fadein .2s; }
+.ptour-card { background: #fffaf0; border-radius: 24px; padding: 28px 28px 20px; width: min(520px, 100%); text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.25); font-family: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; font-size: 18px; line-height: 1.55; color: #4a3b2c; }
+.ptour-card h2 { font-family: "Jua", sans-serif; font-weight: 400; font-size: 28px; margin: 8px 0; }
+.ptour-emoji { font-size: 64px; line-height: 1; animation: bob 2s ease-in-out infinite; }
+.ptour-dots { display: flex; gap: 8px; justify-content: center; margin: 16px 0; }
+.ptour-dots i { width: 10px; height: 10px; border-radius: 50%; background: #e6d6bd; }
+.ptour-dots i.on { background: #ff9f43; }
+.ptour-btns { display: flex; justify-content: space-between; gap: 12px; }
+.ptour-btns button { font: inherit; border: 0; border-radius: 14px; padding: 12px 22px; cursor: pointer; }
+.ptour-skip { background: transparent; color: #8a7a6a; }
+.ptour-next { background: #ff9f43; color: #fff; font-family: "Jua", sans-serif !important; font-size: 22px !important; }
+.ktour { position: fixed; inset: 0; z-index: 30; cursor: pointer; }
+.ktour-dim { position: fixed; inset: 0; background: rgba(40, 30, 20, .6); pointer-events: none; transition: clip-path .35s ease; }
+.ktour-hole { position: fixed; border-radius: 20px; transition: all .35s ease; pointer-events: none;
+  outline: 5px solid #fff; animation: glow 1.2s ease-in-out infinite; }
+.ktour-hand { position: fixed; font-size: max(56px, calc(var(--u) * 9)); line-height: 1; transform: translate(-50%, 4px); transition: left .35s ease, top .35s ease; pointer-events: none;
+  animation: tapme .9s ease-in-out infinite; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
+.ktour-hand.flip { transform: translate(-50%, calc(-100% - 4px)) rotate(180deg); animation-name: tapme-down; }
+@keyframes tapme { 0%, 100% { translate: 0 0; } 50% { translate: 0 -14px; } }
+@keyframes tapme-down { 0%, 100% { translate: 0 0; } 50% { translate: 0 14px; } }
+@keyframes glow { 50% { outline-color: #ffd36b; } }

@@ -55,6 +55,8 @@ export function defaultState() {
     rewards: {},
     // announced[routineId] = dayKey (그날 이미 알림)
     announced: {},
+    // seen.parentTour / seen.kidTour = 처음 안내를 이미 봄
+    seen: {},
     settings: { resetHour: 4, sound: true, voice: true, keepAwake: true, speechRate: 0.95, timerAuto: true },
   };
 }
@@ -65,7 +67,7 @@ export function migrate(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.routines) || !Array.isArray(raw.kids)) return base;
   const s = { ...base, ...raw };
   s.settings = { ...base.settings, ...(raw.settings || {}) };
-  for (const k of ['progress', 'stickers', 'rewards', 'announced']) {
+  for (const k of ['progress', 'stickers', 'rewards', 'announced', 'seen']) {
     if (!s[k] || typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = {};
   }
   if (s.kids.length === 0) s.kids = base.kids;

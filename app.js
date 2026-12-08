@@ -2,6 +2,7 @@
 import * as L from './logic.js';
 import * as S from './sound.js';
 import * as V from './voice.js';
+import * as T from './tour.js';
 
 const LS_KEY = 'routine-app-state';
 const $app = document.getElementById('app');
@@ -407,6 +408,8 @@ function pVoice() {
     ${ann}
     <h3>그 밖의 말</h3>
     ${voiceRow('timerStart', '⏱️ 타이머 시작', '예: "이만큼 해 보자!"')}${voiceRow('timerEnd', '⏰ 타이머 끝', '예: "시간 다 됐어!"')}${voiceRow('allDone', '✅ 이미 다 했을 때', '예: "벌써 다 했네!"')}${voiceRow('hello', '👋 처음 인사', '예: "반가워! 같이 해 보자!"')}
+    <h3>처음 안내 (아이가 처음 루틴을 열 때 한 번)</h3>
+    ${voiceRow('tutLook', '👀 할 일 그림', '예: "이번에 할 일은 이 그림이야!"')}${voiceRow('tutAgain', '🔊 다시 듣기', '예: "다시 듣고 싶으면 여기를 눌러!"')}${voiceRow('tutTimer', '⏱️ 시계', '예: "시계가 다 돌 때까지 해 보자!"')}${voiceRow('tutDone', '✔ 다 했어요', '예: "다 하면 여기를 눌러! 한번 눌러 볼까?"')}
     <details><summary>할 일마다 녹음 (선택)</summary><p class="hint">녹음한 할 일은 기기 목소리 대신 이 녹음만 나와요.</p>${tasks}</details>`;
 }
 
@@ -464,6 +467,12 @@ function pSettings() {
       <li><b>아이패드(사파리)</b>: 공유 버튼(□↑) → <b>홈 화면에 추가</b>. 다른 앱으로 못 가게 하려면 설정 → 손쉬운 사용 → <b>사용법 유도</b> 켜기 → 앱에서 옆 버튼(또는 홈 버튼) 세 번 누르기.</li>
       <li>시각 알림을 받으려면 앱을 켜 둔 채 충전기에 꽂아 두세요.</li>
     </ol>
+    <h3>처음 안내</h3>
+    <div class="prow">
+      <button class="add" data-act="tourParent">📖 부모 안내 다시 보기</button>
+      <button class="add" data-act="tourKidAgain">🐥 아이 안내 다시 하기</button>
+    </div>
+    <p class="hint">아이 안내는 다음에 루틴 화면을 열 때 한 번 나와요. 🐥가 말하고 👆 손가락이 버튼을 가리켜요.</p>
     <h3>다른 기기로 옮기기 (백업)</h3>
     <p class="hint">이름·사진·루틴·스티커·녹음한 목소리를 파일 하나로 내보내고, 다른 기기에서 불러와요. 파일에는 아이 사진과 목소리가 들어 있으니 가족끼리만 주고받으세요.</p>
     <div class="prow">
@@ -512,6 +521,33 @@ async function loadPack() {
   if (ui.screen === 'parent' && ui.parentTab === 'voice') refreshClips();
 }
 
+// ---------- 처음 안내 ----------
+const PARENT_CARDS = [
+  { emoji: '👋', title: '반가워요!', body: '아이가 그림과 목소리를 따라 등원 준비·잠자기 전 루틴을 스스로 해요. 글을 몰라도 할 수 있어요.' },
+  { emoji: '⚙️', title: '부모 화면', body: '오른쪽 위 ⚙️ 를 누르고 간단한 덧셈을 풀면 열려요. 아이는 잘 못 열어요.' },
+  { emoji: '🎙️', title: '엄마·아빠 목소리', body: '부모 화면 → <b>목소리</b> 탭에서 아이 이름 부르기, 칭찬, 할 일을 녹음하면 그 목소리로 나와요. 녹음이 없는 말은 기기 음성이 읽어요.' },
+  { emoji: '✏️', title: '루틴 바꾸기', body: '<b>루틴</b> 탭에서 할 일, 그림, 시작 시각, 타이머(분)를 바꿔요. 정한 시각에 앱이 켜져 있으면 화면과 소리로 알려 줘요.' },
+  { emoji: '📲', title: '홈 화면에 추가', body: '브라우저 메뉴에서 <b>홈 화면에 추가</b>하면 주소창 없이 전체 화면으로 열려요. 기록과 목소리는 이 기기 안에만 저장돼요.' },
+];
+function showParentTour() {
+  T.parentTour(PARENT_CARDS, () => { state.seen.parentTour = true; save(); });
+}
+/** 아이 안내: 할 일 그림 → 다시 듣기 → (있으면) 시계 → 다 했어요 버튼을 실제로 눌러 보기 */
+function showKidTour(kid, task) {
+  const nm = L.vocative(kid.name);
+  const steps = [
+    { sel: '.card-icon', say: () => V.say('tutLook', `${nm}, 이번에 할 일은 이 그림이야!`) },
+    { sel: '.card-tools [data-act="say"]', say: () => V.say('tutAgain', '다시 듣고 싶으면 여기를 눌러!') },
+    { sel: '.timer-btn', say: () => V.say('tutTimer', '시계가 다 돌 때까지 해 보자!') },
+    { sel: '.done-btn', say: () => V.say('tutDone', '다 하면 여기를 눌러! 한번 눌러 볼까?') },
+  ];
+  T.kidTour(steps, (pressed) => {
+    state.seen.kidTour = true; save();
+    if (ui.screen !== 'run') return;
+    if (pressed) doToggle(); else sayTaskThenTime(kid, task);
+  });
+}
+
 // ---------- 백업 ----------
 const blobToB64 = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(b); });
 const b64ToBlob = (b64, type) => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type }); };
@@ -547,6 +583,7 @@ async function refreshClips() {
 }
 
 function go(screen) {
+  T.close();
   if (screen !== 'run') stopTimer();
   ui.screen = screen;
   render();
@@ -570,7 +607,8 @@ function openRun(kidId) {
   const t = L.nextTask(state, today(), kidId, r);
   ui.taskId = t?.id || r.tasks[0]?.id;
   go('run');
-  if (t) sayTaskThenTime(kid, t);
+  if (t && !state.seen.kidTour) setTimeout(() => { if (ui.screen === 'run') showKidTour(kid, t); }, 400);
+  else if (t) sayTaskThenTime(kid, t);
   else V.say('allDone', `${r.name} 벌써 다 했어!`);
 }
 
@@ -738,6 +776,7 @@ const actions = {
     const k = state.kids.find((x) => !x.name) || state.kids[0];
     k.name = nm; save();
     go(state.kids.some((x) => !x.name) ? 'setup' : 'home');
+    if (ui.screen === 'home' && !state.seen.parentTour) showParentTour();
     await loadPack();
     V.say('hello', `${L.vocative(nm)}, 반가워! 같이 해 보자!`);
   },
@@ -815,6 +854,8 @@ const actions = {
     const id = el.dataset.id; const rw = L.rewardOf(state, id);
     state.rewards[id] = { ...rw, claimed: rw.claimed + rw.goal }; save(); render();
   },
+  tourParent() { go('home'); showParentTour(); },
+  tourKidAgain() { state.seen.kidTour = false; save(); alert('다음에 루틴 화면을 열 때 아이 안내가 나와요.'); },
   testVoice() {
     const k = state.kids[0];
     V.sayParts([{ key: V.KEY.call(k.id), text: L.vocative(k.name) }, { text: '이번엔 양치하기!' }]);
