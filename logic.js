@@ -57,7 +57,7 @@ export function defaultState() {
     announced: {},
     // seen.parentTour / seen.kidTour = 처음 안내를 이미 봄
     seen: {},
-    settings: { resetHour: 4, sound: true, voice: true, keepAwake: true, speechRate: 0.95, timerAuto: true, announceRepeat: 0 },
+    settings: { resetHour: 4, sound: true, voice: true, keepAwake: true, speechRate: 0.95, timerAuto: true, announceEverySec: 0 },
   };
 }
 
@@ -67,6 +67,9 @@ export function migrate(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.routines) || !Array.isArray(raw.kids)) return base;
   const s = { ...base, ...raw };
   s.settings = { ...base.settings, ...(raw.settings || {}) };
+  // 예전 '분' 단위 되풀이 설정을 '초' 로 옮김
+  if (raw.settings?.announceRepeat > 0 && raw.settings.announceEverySec == null) s.settings.announceEverySec = raw.settings.announceRepeat * 60;
+  delete s.settings.announceRepeat;
   for (const k of ['progress', 'stickers', 'rewards', 'announced', 'seen']) {
     if (!s[k] || typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = {};
   }
@@ -177,10 +180,10 @@ export function dueAnnouncements(state, date) {
 }
 
 export const REPEAT_MAX_MIN = 15; // 되풀이는 처음 알림부터 최대 15분
-/** 알림 말 되풀이: everyMin 분마다, 처음부터 maxMin 분 안에서만. elapsedMs = 처음 알림 뒤 지난 시간, sinceLastMs = 마지막으로 말한 뒤 */
-export function shouldRepeat(everyMin, elapsedMs, sinceLastMs, maxMin = REPEAT_MAX_MIN) {
-  if (!(everyMin > 0)) return false;
-  return elapsedMs <= maxMin * 60000 && sinceLastMs >= everyMin * 60000;
+/** 알림 말 되풀이: everySec 초마다, 처음부터 maxMin 분 안에서만. elapsedMs = 처음 알림 뒤 지난 시간, sinceLastMs = 마지막으로 말한 뒤 */
+export function shouldRepeat(everySec, elapsedMs, sinceLastMs, maxMin = REPEAT_MAX_MIN) {
+  if (!(everySec > 0)) return false;
+  return elapsedMs <= maxMin * 60000 && sinceLastMs >= everySec * 1000;
 }
 
 /** 이름 뒤 부르는 말: 받침 있으면 "아", 없으면 "야" (한글이 아니면 빈 말) */
