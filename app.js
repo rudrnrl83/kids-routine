@@ -452,7 +452,7 @@ function pSettings() {
       <button class="add" data-act="testVoice">🔊 목소리 들어 보기</button>
       ${V.hasKoreanVoice() ? '' : '<p class="warn">이 기기 안에 한국어 음성이 없어요. 녹음이 없는 말은 소리가 나지 않아요. 안드로이드: 설정 → 텍스트 음성 변환에서 한국어 설치 / 아이패드: 설정 → 손쉬운 사용 → 읽기 및 말하기 → 음성 → 한국어</p>'}
       <label>알림 말 되풀이 <select data-chg="sRepeat">${[[0, '안 함'], [5, '5초마다'], [10, '10초마다'], [20, '20초마다'], [30, '30초마다'], [60, '1분마다'], [120, '2분마다']].map(([v, t]) => `<option value="${v}" ${v === s.announceEverySec ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <p class="hint">정한 시각 알림("등원 준비할 시간이야!")이 뜨거나 첫 화면에서 루틴(등원 준비·잠자기 전)을 누르면, 아이가 시작할 때까지 그 말을 다시 해요 (최대 15분). 앱이 켜져 있어야 해요.</p>
+      <p class="hint">정한 시각이 되거나 첫 화면에서 루틴(등원 준비·잠자기 전)을 누르면 "등원 준비할 시간이야!" 같은 알림이 크게 뜨고, 아이가 '시작!'을 누를 때까지 그 말을 다시 해요 (최대 15분). 앱이 켜져 있어야 해요.</p>
       <button class="add" data-act="testAnnounce">🔔 알림 미리 들어 보기</button>
       <label>타이머 자동 시작 <input type="checkbox" ${s.timerAuto ? 'checked' : ''} data-chg="sTimerAuto"></label>
       <p class="hint">켜면: 시간을 정한 할 일(예: 양치 2분)로 넘어가면 말이 끝난 뒤 타이머가 저절로 돌아요. 끄면: 아이가 ⏱️ 시계를 눌러야 시작해요. 시계를 다시 누르면 멈춰요.</p>
@@ -799,12 +799,9 @@ const actions = {
   },
   home() { V.stop(); go('home'); },
   routine(el) {
+    // 루틴을 고르면 정한 시각 알림과 같은 전체 화면 알림 (되풀이 설정도 같이), '시작!' 누르면 시작
     S.play('tap'); ui.routineId = el.dataset.id; render();
-    const r = selectedRoutine();
-    const ring = () => V.say(V.KEY.announce(r.id), `${r.name} 시간!`);
-    ring();
-    // 첫 화면에서 이 루틴을 고른 채로 있으면 되풀이 (아이를 눌러 시작하거나 다른 루틴을 고르면 멈춤)
-    repeatAnnounce(ring, () => ui.screen === 'home' && ui.routineId === r.id && !document.getElementById('banner'));
+    showBanner(selectedRoutine());
   },
   kid(el) { S.play('tap'); openRun(el.dataset.id); },
   focus(el) {
