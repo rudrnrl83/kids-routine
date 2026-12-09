@@ -3,7 +3,7 @@
 // - 아이용: 글 없이 🐥 말 + 👆 손가락이 실제 버튼을 가리킴. 마지막엔 아이가 진짜 버튼을 눌러 봄
 
 /** 부모용 안내 카드. 다 보거나 건너뛰면 onEnd() */
-export function parentTour(cards, onEnd) {
+export function parentTour(cards, onEnd, { doneLabel = '시작하기', skip = true } = {}) {
   close();
   let i = 0;
   const box = document.createElement('div');
@@ -16,10 +16,10 @@ export function parentTour(cards, onEnd) {
         <div class="ptour-emoji">${c.emoji}</div>
         <h2>${c.title}</h2>
         <p>${c.body}</p>
-        <div class="ptour-dots">${cards.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
+        ${cards.length < 2 ? '' : '<div class="ptour-dots">'}${cards.length < 2 ? '' : cards.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}${cards.length < 2 ? '' : '</div>'}
         <div class="ptour-btns">
-          <button class="ptour-skip" data-t="skip">건너뛰기</button>
-          <button class="ptour-next" data-t="next">${i === cards.length - 1 ? '시작하기' : '다음'}</button>
+          ${skip ? '<button class="ptour-skip" data-t="skip">건너뛰기</button>' : '<span></span>'}
+          <button class="ptour-next" data-t="next">${i === cards.length - 1 ? doneLabel : '다음'}</button>
         </div>
       </div>`;
   };

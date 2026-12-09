@@ -473,6 +473,7 @@ function pSettings() {
     <h3>처음 안내</h3>
     <div class="prow">
       <button class="add" data-act="tourParent">📖 부모 안내 다시 보기</button>
+      <button class="add" data-act="notesAgain">✨ 바뀐 점 보기</button>
       <button class="add" data-act="tourKidAgain">🐥 아이 안내 다시 하기</button>
     </div>
     <p class="hint">아이 안내는 다음에 루틴 화면을 열 때 한 번 나와요. 🐥가 말하고 👆 손가락이 버튼을 가리켜요.</p>
@@ -523,6 +524,25 @@ async function loadPack() {
   if (r?.added.length) console.info('[voice-pack] 넣음', r.added);
   if (ui.screen === 'parent' && ui.parentTab === 'voice') refreshClips();
 }
+
+// ---------- 업데이트 공지 ----------
+// 기능을 바꿔 공개할 때마다 맨 위에 한 줄 묶음을 더한다 (짧게, 부모가 읽는 말)
+const NOTES = [
+  { v: '2026.12.09', items: [
+    '첫 화면에서 루틴(등원 준비·잠자기 전)을 누르면 "등원 준비할 시간이야!" 화면이 크게 떠요',
+    '알림 말 되풀이: 아이가 "시작!"을 누를 때까지 5초~2분마다 다시 말해요 (설정에서 고르기)',
+    '설정에 "🔔 알림 미리 들어 보기" 버튼',
+    '처음 쓰는 분을 위한 안내(부모 카드, 아이 손가락 안내)',
+    '업데이트되면 이렇게 바뀐 점을 알려 드려요',
+  ] },
+];
+const NOTES_LS = 'routine-notes-seen';
+function showNotes(list = NOTES.filter((n) => n.v > (localStorage.getItem(NOTES_LS) || ''))) {
+  if (!list.length) return;
+  const body = list.slice(0, 3).map((n) => `<div class="note-v">${n.v}</div><ul class="note-list">${n.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`).join('');
+  T.parentTour([{ emoji: '✨', title: '새로 바뀐 점', body }], () => localStorage.setItem(NOTES_LS, NOTES[0].v), { doneLabel: '확인', skip: false });
+}
+const markNotesSeen = () => localStorage.setItem(NOTES_LS, NOTES[0].v);
 
 // ---------- 처음 안내 ----------
 const PARENT_CARDS = [
@@ -779,7 +799,7 @@ const actions = {
     S.unlock(); V.speakTTS(''); keepAwake(); V.persist();
     ui.noFullscreen = false; goFullscreen();
     ui.routineId = null;
-    if (state.kids.some((k) => !k.name)) { go('setup'); prefillName(); } else { go('home'); loadPack(); }
+    if (state.kids.some((k) => !k.name)) { markNotesSeen(); go('setup'); prefillName(); } else { go('home'); loadPack(); showNotes(); }
   },
   setupAvatar(el) {
     const k = state.kids.find((x) => !x.name) || state.kids[0];
@@ -880,6 +900,7 @@ const actions = {
     const r = selectedRoutine() || state.routines.find((x) => x.enabled);
     go('home'); showBanner(r);
   },
+  notesAgain() { go('home'); showNotes(NOTES); },
   tourParent() { go('home'); showParentTour(); },
   tourKidAgain() { state.seen.kidTour = false; save(); alert('다음에 루틴 화면을 열 때 아이 안내가 나와요.'); },
   testVoice() {
