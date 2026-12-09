@@ -452,7 +452,7 @@ function pSettings() {
       <button class="add" data-act="testVoice">🔊 목소리 들어 보기</button>
       ${V.hasKoreanVoice() ? '' : '<p class="warn">이 기기 안에 한국어 음성이 없어요. 녹음이 없는 말은 소리가 나지 않아요. 안드로이드: 설정 → 텍스트 음성 변환에서 한국어 설치 / 아이패드: 설정 → 손쉬운 사용 → 읽기 및 말하기 → 음성 → 한국어</p>'}
       <label>알림 말 되풀이 <select data-chg="sRepeat">${[[0, '안 함'], [5, '5초마다'], [10, '10초마다'], [20, '20초마다'], [30, '30초마다'], [60, '1분마다'], [120, '2분마다']].map(([v, t]) => `<option value="${v}" ${v === s.announceEverySec ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <p class="hint">정한 시각에 "등원 준비할 시간이야!" 같은 알림이 뜨면, 아이가 '시작!'을 누를 때까지 그 말을 다시 해요 (최대 15분). 앱이 켜져 있어야 해요.</p>
+      <p class="hint">정한 시각 알림("등원 준비할 시간이야!")이 뜨거나 첫 화면에서 루틴(등원 준비·잠자기 전)을 누르면, 아이가 시작할 때까지 그 말을 다시 해요 (최대 15분). 앱이 켜져 있어야 해요.</p>
       <button class="add" data-act="testAnnounce">🔔 알림 미리 들어 보기</button>
       <label>타이머 자동 시작 <input type="checkbox" ${s.timerAuto ? 'checked' : ''} data-chg="sTimerAuto"></label>
       <p class="hint">켜면: 시간을 정한 할 일(예: 양치 2분)로 넘어가면 말이 끝난 뒤 타이머가 저절로 돌아요. 끄면: 아이가 ⏱️ 시계를 눌러야 시작해요. 시계를 다시 누르면 멈춰요.</p>
@@ -527,7 +527,7 @@ async function loadPack() {
 // ---------- 처음 안내 ----------
 const PARENT_CARDS = [
   { emoji: '👋', title: '반가워요!', body: '아이가 그림과 목소리를 따라 등원 준비·잠자기 전 루틴을 스스로 해요. 글을 몰라도 할 수 있어요.' },
-  { emoji: '⚙️', title: '부모 화면', body: '오른쪽 위 ⚙️ 를 누르고 간단한 덧셈을 풀면 열려요. 아이는 잘 못 열어요.' },
+  { emoji: '⚙️', title: '부모 화면', body: '오른쪽 위 ⚙️ 를 누르고 간단한 곱셈(예: 4 × 4)을 풀면 열려요. 아이는 잘 못 열어요.' },
   { emoji: '🎙️', title: '엄마·아빠 목소리', body: '부모 화면 → <b>목소리</b> 탭에서 아이 이름 부르기, 칭찬, 할 일을 녹음하면 그 목소리로 나와요. 녹음이 없는 말은 기기 음성이 읽어요.' },
   { emoji: '✏️', title: '루틴 바꾸기', body: '<b>루틴</b> 탭에서 할 일, 그림, 시작 시각, 타이머(분)를 바꿔요. 정한 시각에 앱이 켜져 있으면 화면과 소리로 알려 줘요.' },
   { emoji: '📲', title: '홈 화면에 추가', body: '브라우저 메뉴에서 <b>홈 화면에 추가</b>하면 주소창 없이 전체 화면으로 열려요. 기록과 목소리는 이 기기 안에만 저장돼요.' },
@@ -733,13 +733,16 @@ function showBanner(r) {
   document.body.appendChild(b);
   const ring = () => { S.play('chime'); setTimeout(() => V.say(V.KEY.announce(r.id), r.announce), 1400); };
   ring();
-  // 되풀이 (설정): 아이가 '시작!'을 누를 때까지, 최대 15분
-  clearInterval(ui.bannerRepeat);
+  repeatAnnounce(ring, () => document.body.contains(b)); // 아이가 '시작!'을 누를 때까지
+}
+
+/** 알림 말 되풀이 (설정): stillOn() 이 참인 동안 정한 간격마다 ring(), 최대 15분. 새로 부르면 이전 것은 멈춤 */
+function repeatAnnounce(ring, stillOn) {
+  clearInterval(ui.annRepeat);
   const t0 = Date.now(); let last = t0;
-  ui.bannerRepeat = setInterval(() => {
-    if (!document.body.contains(b)) { clearInterval(ui.bannerRepeat); return; }
+  ui.annRepeat = setInterval(() => {
     const t = Date.now();
-    if (t - t0 > L.REPEAT_MAX_MIN * 60000) { clearInterval(ui.bannerRepeat); return; }
+    if (!stillOn() || t - t0 > L.REPEAT_MAX_MIN * 60000) { clearInterval(ui.annRepeat); return; }
     if (ui.screen === 'parent' || ui.screen === 'lock') return; // 어른이 만지는 중엔 조용히
     if (L.shouldRepeat(state.settings.announceEverySec, t - t0, t - last)) { last = t; ring(); }
   }, 1000);
@@ -795,7 +798,14 @@ const actions = {
     V.say('hello', `${L.vocative(nm)}, 반가워! 같이 해 보자!`);
   },
   home() { V.stop(); go('home'); },
-  routine(el) { S.play('tap'); ui.routineId = el.dataset.id; render(); const r = selectedRoutine(); V.say(V.KEY.announce(r.id), `${r.name} 시간!`); },
+  routine(el) {
+    S.play('tap'); ui.routineId = el.dataset.id; render();
+    const r = selectedRoutine();
+    const ring = () => V.say(V.KEY.announce(r.id), `${r.name} 시간!`);
+    ring();
+    // 첫 화면에서 이 루틴을 고른 채로 있으면 되풀이 (아이를 눌러 시작하거나 다른 루틴을 고르면 멈춤)
+    repeatAnnounce(ring, () => ui.screen === 'home' && ui.routineId === r.id && !document.getElementById('banner'));
+  },
   kid(el) { S.play('tap'); openRun(el.dataset.id); },
   focus(el) {
     S.play('tap'); stopTimer(); ui.taskId = el.dataset.id; render();

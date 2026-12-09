@@ -1,5 +1,5 @@
 // 오프라인용 서비스 워커: 네트워크 먼저(늘 새 파일), 안 되면 캐시.
-const CACHE = 'routine-v12';
+const CACHE = 'routine-v13';
 const FILES = ['./', './index.html', './style.css', './app.js', './logic.js', './sound.js', './voice.js', './audio-clean.js', './tour.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   './fonts/Jua-Regular.ttf', './LICENSES/Jua-OFL.txt', './LICENSES/noto-animated-emoji-CC-BY-4.0.txt',
