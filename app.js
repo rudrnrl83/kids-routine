@@ -452,7 +452,8 @@ function pSettings() {
       <button class="add" data-act="testVoice">🔊 목소리 들어 보기</button>
       ${V.hasKoreanVoice() ? '' : '<p class="warn">이 기기 안에 한국어 음성이 없어요. 녹음이 없는 말은 소리가 나지 않아요. 안드로이드: 설정 → 텍스트 음성 변환에서 한국어 설치 / 아이패드: 설정 → 손쉬운 사용 → 읽기 및 말하기 → 음성 → 한국어</p>'}
       <label>알림 말 되풀이 <select data-chg="sRepeat">${[[0, '안 함'], [5, '5초마다'], [10, '10초마다'], [20, '20초마다'], [30, '30초마다'], [60, '1분마다'], [120, '2분마다']].map(([v, t]) => `<option value="${v}" ${v === s.announceEverySec ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <p class="hint">정한 시각에 "등원 준비할 시간이야!" 같은 알림이 뜨면, 아이가 '시작!'을 누를 때까지 그 말을 다시 해요 (최대 15분).</p>
+      <p class="hint">정한 시각에 "등원 준비할 시간이야!" 같은 알림이 뜨면, 아이가 '시작!'을 누를 때까지 그 말을 다시 해요 (최대 15분). 앱이 켜져 있어야 해요.</p>
+      <button class="add" data-act="testAnnounce">🔔 알림 미리 들어 보기</button>
       <label>타이머 자동 시작 <input type="checkbox" ${s.timerAuto ? 'checked' : ''} data-chg="sTimerAuto"></label>
       <p class="hint">켜면: 시간을 정한 할 일(예: 양치 2분)로 넘어가면 말이 끝난 뒤 타이머가 저절로 돌아요. 끄면: 아이가 ⏱️ 시계를 눌러야 시작해요. 시계를 다시 누르면 멈춰요.</p>
       <label>화면 켜 두기 <input type="checkbox" ${s.keepAwake ? 'checked' : ''} data-chg="sAwake"></label>
@@ -712,13 +713,14 @@ async function recStart(key) {
 
 // 알림
 function checkAnnouncements() {
-  if (ui.screen === 'start') return;
+  // 어른이 부모 화면을 보는 중엔 미룸 (나오면 정한 시각 1분 안에서 다시 확인)
+  if (ui.screen === 'parent' || ui.screen === 'lock') return;
   const due = L.dueAnnouncements(state, now());
   if (!due.length) return;
   const r = due[due.length - 1];
   for (const x of due) state.announced[x.id] = today();
   save();
-  if (ui.screen === 'parent' || ui.screen === 'lock') return; // 어른이 만지는 중엔 조용히
+  // '시작하기' 화면이어도 알림은 띄움 (소리는 기기 정책상 화면을 한 번 눌러야 날 수 있음)
   showBanner(r);
 }
 function showBanner(r) {
@@ -804,6 +806,7 @@ const actions = {
   timer: startTimer,
   bannerGo(el) {
     document.getElementById('banner')?.remove();
+    if (ui.screen === 'start') { actions.start(); if (ui.screen === 'setup') return; }
     ui.routineId = el.dataset.id;
     if (state.kids.length === 1) openRun(state.kids[0].id); else go('home');
   },
@@ -865,6 +868,10 @@ const actions = {
   rwClaim(el) {
     const id = el.dataset.id; const rw = L.rewardOf(state, id);
     state.rewards[id] = { ...rw, claimed: rw.claimed + rw.goal }; save(); render();
+  },
+  testAnnounce() {
+    const r = selectedRoutine() || state.routines.find((x) => x.enabled);
+    go('home'); showBanner(r);
   },
   tourParent() { go('home'); showParentTour(); },
   tourKidAgain() { state.seen.kidTour = false; save(); alert('다음에 루틴 화면을 열 때 아이 안내가 나와요.'); },
