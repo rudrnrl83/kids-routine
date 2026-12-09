@@ -57,7 +57,7 @@ export function defaultState() {
     announced: {},
     // seen.parentTour / seen.kidTour = 처음 안내를 이미 봄
     seen: {},
-    settings: { resetHour: 4, sound: true, voice: true, keepAwake: true, speechRate: 0.95, timerAuto: true },
+    settings: { resetHour: 4, sound: true, voice: true, keepAwake: true, speechRate: 0.95, timerAuto: true, announceRepeat: 0 },
   };
 }
 
@@ -174,6 +174,13 @@ export function dueAnnouncements(state, date) {
     const m = parseHM(r.time);
     return r.enabled && m != null && now >= m && now <= m + 1 && state.announced[r.id] !== day;
   });
+}
+
+export const REPEAT_MAX_MIN = 15; // 되풀이는 처음 알림부터 최대 15분
+/** 알림 말 되풀이: everyMin 분마다, 처음부터 maxMin 분 안에서만. elapsedMs = 처음 알림 뒤 지난 시간, sinceLastMs = 마지막으로 말한 뒤 */
+export function shouldRepeat(everyMin, elapsedMs, sinceLastMs, maxMin = REPEAT_MAX_MIN) {
+  if (!(everyMin > 0)) return false;
+  return elapsedMs <= maxMin * 60000 && sinceLastMs >= everyMin * 60000;
 }
 
 /** 이름 뒤 부르는 말: 받침 있으면 "아", 없으면 "야" (한글이 아니면 빈 말) */

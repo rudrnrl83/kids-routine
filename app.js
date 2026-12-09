@@ -451,6 +451,8 @@ function pSettings() {
       <label>기기 목소리 빠르기 <input type="range" min="0.6" max="1.3" step="0.05" value="${s.speechRate}" data-chg="sRate"></label>
       <button class="add" data-act="testVoice">🔊 목소리 들어 보기</button>
       ${V.hasKoreanVoice() ? '' : '<p class="warn">이 기기 안에 한국어 음성이 없어요. 녹음이 없는 말은 소리가 나지 않아요. 안드로이드: 설정 → 텍스트 음성 변환에서 한국어 설치 / 아이패드: 설정 → 손쉬운 사용 → 읽기 및 말하기 → 음성 → 한국어</p>'}
+      <label>알림 말 되풀이 <select data-chg="sRepeat">${[[0, '안 함'], [1, '1분마다'], [2, '2분마다'], [3, '3분마다'], [5, '5분마다']].map(([v, t]) => `<option value="${v}" ${v === s.announceRepeat ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <p class="hint">정한 시각에 "등원 준비할 시간이야!" 같은 알림이 뜨면, 아이가 '시작!'을 누를 때까지 그 말을 다시 해요 (최대 15분).</p>
       <label>타이머 자동 시작 <input type="checkbox" ${s.timerAuto ? 'checked' : ''} data-chg="sTimerAuto"></label>
       <p class="hint">켜면: 시간을 정한 할 일(예: 양치 2분)로 넘어가면 말이 끝난 뒤 타이머가 저절로 돌아요. 끄면: 아이가 ⏱️ 시계를 눌러야 시작해요. 시계를 다시 누르면 멈춰요.</p>
       <label>화면 켜 두기 <input type="checkbox" ${s.keepAwake ? 'checked' : ''} data-chg="sAwake"></label>
@@ -727,8 +729,18 @@ function showBanner(r) {
   b.style.setProperty('--c', r.color);
   b.innerHTML = `<div class="banner-icon">${emo(r.icon, 'm-hop')}</div><div class="banner-text">${esc(r.announce)}</div><button class="big-btn" data-act="bannerGo" data-id="${r.id}">시작! ▶</button>`;
   document.body.appendChild(b);
-  S.play('chime');
-  setTimeout(() => V.say(V.KEY.announce(r.id), r.announce), 1400);
+  const ring = () => { S.play('chime'); setTimeout(() => V.say(V.KEY.announce(r.id), r.announce), 1400); };
+  ring();
+  // 되풀이 (설정): 아이가 '시작!'을 누를 때까지, 최대 15분
+  clearInterval(ui.bannerRepeat);
+  const t0 = Date.now(); let last = t0;
+  ui.bannerRepeat = setInterval(() => {
+    if (!document.body.contains(b)) { clearInterval(ui.bannerRepeat); return; }
+    const t = Date.now();
+    if (t - t0 > L.REPEAT_MAX_MIN * 60000) { clearInterval(ui.bannerRepeat); return; }
+    if (ui.screen === 'parent' || ui.screen === 'lock') return; // 어른이 만지는 중엔 조용히
+    if (L.shouldRepeat(state.settings.announceRepeat, t - t0, t - last)) { last = t; ring(); }
+  }, 5000);
 }
 
 // 꽃가루
@@ -893,6 +905,7 @@ const changes = {
   sSound(el) { state.settings.sound = el.checked; },
   sVoice(el) { state.settings.voice = el.checked; },
   sRate(el) { state.settings.speechRate = Number(el.value); },
+  sRepeat(el) { state.settings.announceRepeat = Number(el.value) || 0; },
   sTimerAuto(el) { state.settings.timerAuto = el.checked; },
   sAwake(el) { state.settings.keepAwake = el.checked; if (el.checked) keepAwake(); else { wakeLock?.release(); wakeLock = null; } },
   sReset(el) { state.settings.resetHour = Number(el.value); },
